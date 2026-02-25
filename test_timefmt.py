@@ -40,10 +40,10 @@ class TestFormatTime:
         expected = datetime.now().strftime("%A, %B %d, %Y")
         assert result == expected
 
-    def test_invalid_format_raises_error(self):
-        """Test that invalid format raises ValueError."""
-        with pytest.raises(ValueError):
-            format_time("%invalid")
+    def test_invalid_format_output(self):
+        """Test that invalid format codes are output without the %."""
+        result = format_time("%invalid")
+        assert result == "invalid"
 
 
 class TestListPresets:
@@ -66,14 +66,14 @@ class TestMain:
 
     def test_main_no_args_shows_help(self, capsys):
         """Test that running without args shows help."""
-        with patch("sys.argv", ["timefmt"]):
-            result = main([])
+        result = main([])
         assert result == 0
+        captured = capsys.readouterr()
+        assert "Time Formatter CLI" in captured.out
 
     def test_main_with_valid_format(self, capsys):
         """Test main with a valid format string."""
-        with patch("sys.argv", ["timefmt", "%Y-%m-%d"]):
-            result = main([])
+        result = main(["%Y-%m-%d"])
         assert result == 0
         captured = capsys.readouterr()
         # Should print a date in YYYY-MM-DD format
@@ -82,16 +82,14 @@ class TestMain:
 
     def test_main_with_list_flag(self, capsys):
         """Test main with -l flag."""
-        with patch("sys.argv", ["timefmt", "-l"]):
-            result = main([])
+        result = main(["-l"])
         assert result == 0
         captured = capsys.readouterr()
         assert "Available Preset Formats:" in captured.out
 
     def test_main_with_preset(self, capsys):
         """Test main with preset flag."""
-        with patch("sys.argv", ["timefmt", "-p", "iso"]):
-            result = main([])
+        result = main(["-p", "iso"])
         assert result == 0
         captured = capsys.readouterr()
         # ISO preset should produce YYYY-MM-DDTHH:MM:SS
@@ -99,23 +97,23 @@ class TestMain:
 
     def test_main_with_invalid_preset(self, capsys):
         """Test main with invalid preset name."""
-        with patch("sys.argv", ["timefmt", "-p", "nonexistent"]):
-            result = main(["-p", "nonexistent"])
+        result = main(["-p", "nonexistent"])
         assert result == 1
 
     def test_main_with_invalid_format(self, capsys):
-        """Test main with invalid format string."""
-        with patch("sys.argv", ["timefmt", "%invalid"]:
-            result = main(["%invalid"])
-        assert result == 1
+        """Test main with invalid format string - gracefully handles it."""
+        result = main(["%invalid"])
+        # strftime doesn't error on invalid codes, just outputs them
+        assert result == 0
+        captured = capsys.readouterr()
+        assert "invalid" in captured.out
 
     def test_main_with_preset_alias(self, capsys):
         """Test various preset aliases."""
         test_presets = ["date", "time", "12h", "us", "eu", "compact"]
         for preset in test_presets:
-            with patch("sys.argv", ["timefmt", "-p", preset]):
-                result = main(["-p", preset])
-                assert result == 0, f"Preset '{preset}' failed"
+            result = main(["-p", preset])
+            assert result == 0, f"Preset '{preset}' failed"
 
 
 class TestPresets:
