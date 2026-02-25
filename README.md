@@ -83,6 +83,21 @@ Available Preset Formats:
   unix        -> %s                    = 1739958909
 ```
 
+### Save Custom Presets
+
+Save your own presets for quick access:
+
+```bash
+$ timefmt -s myfmt "%H:%M"
+Saved preset 'myfmt' = '%H:%M'
+01:42
+
+$ timefmt -p myfmt
+01:42
+```
+
+Custom presets are saved to `~/.timefmt_config.json` and persist between sessions.
+
 ### Help
 
 ```bash

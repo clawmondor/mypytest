@@ -10,16 +10,20 @@ Examples:
     timefmt "%B %d, %Y"            # February 25, 2026
     timefmt "%I:%M %p"             # 01:15 AM
     timefmt "%a %b %d"             # Wed Feb 25
+    timefmt -s myfmt "%H:%M"       # Save custom preset
+    timefmt -p myfmt               # Use custom preset
 """
 
 import argparse
+import json
+import os
 import sys
 from datetime import datetime
 from typing import Optional
 
 # Configuration section for time formats
 # Add your custom formats here for quick access
-FORMATS = {
+DEFAULT_FORMATS = {
     "iso": "%Y-%m-%dT%H:%M:%S",
     "date": "%Y-%m-%d",
     "time": "%H:%M:%S",
@@ -31,6 +35,37 @@ FORMATS = {
     "unix": "%s",  # Will be replaced with unix timestamp
 }
 
+CONFIG_FILE = os.path.expanduser("~/.timefmt_config.json")
+
+
+def load_custom_formats() -> dict:
+    """Load custom formats from config file."""
+    if os.path.exists(CONFIG_FILE):
+        try:
+            with open(CONFIG_FILE, "r") as f:
+                return json.load(f)
+        except (json.JSONDecodeError, IOError):
+            return {}
+    return {}
+
+
+def save_custom_format(name: str, fmt: str) -> bool:
+    """Save a custom format to config file."""
+    custom = load_custom_formats()
+    custom[name] = fmt
+    try:
+        with open(CONFIG_FILE, "w") as f:
+            json.dump(custom, f)
+        return True
+    except IOError as e:
+        print(f"Error: Could not save format - {e}", file=sys.stderr)
+        return False
+
+
+def get_formats() -> dict:
+    """Get all formats (default + custom)."""
+    return {**DEFAULT_FORMATS, **load_custom_formats()}
+
 
 def format_time(fmt: str) -> str:
     """Format current time according to the given format string."""
@@ -41,7 +76,8 @@ def format_time(fmt: str) -> str:
 
 def get_help_text() -> str:
     """Return detailed help text with usage examples and format config."""
-    return """Time Formatter CLI
+    formats = get_formats()
+    return f"""Time Formatter CLI
 ==================
 
 USAGE:
@@ -54,13 +90,14 @@ OPTIONS:
     -h, --help           Show this help message
     -l, --list           List available preset formats
     -p, --preset NAME    Use a preset format by name
+    -s, --save NAME      Save a custom format for future use
 
 PRESET FORMATS:
 """
 
     # Add preset formats to help
     preset_lines = []
-    for name, fmt in FORMATS.items():
+    for name, fmt in formats.items():
         if name != "unix":
             example = datetime.now().strftime(fmt)
             preset_lines.append(f"    {name:12} -> {fmt:20} (e.g., {example})")
@@ -87,14 +124,17 @@ EXAMPLES:
     timefmt "%a %b %d"             # Wed Feb 25
     timefmt -p iso                 # Uses ISO preset
     timefmt -l                      # List all presets
+    timefmt -s myfmt "%H:%M"       # Save custom preset
+    timefmt -p myfmt               # Use custom preset
 """
     )
 
 
 def list_presets() -> str:
     """List all available preset formats."""
+    formats = get_formats()
     lines = ["Available Preset Formats:", "=" * 30, ""]
-    for name, fmt in FORMATS.items():
+    for name, fmt in formats.items():
         if name == "unix":
             example = str(int(datetime.now().timestamp()))
         else:
@@ -114,6 +154,8 @@ Examples:
   timefmt "%B %d, %Y"
   timefmt -p iso
   timefmt -l
+  timefmt -s myfmt "%H:%M"
+  timefmt -p myfmt
         """,
     )
 
@@ -136,6 +178,13 @@ Examples:
         help="use a preset format by name",
     )
 
+    parser.add_argument(
+        "-s",
+        "--save",
+        metavar="NAME",
+        help="save a custom format for future use (requires FORMAT argument)",
+    )
+
     args = parser.parse_args(argv)
 
     # Handle list command
@@ -143,13 +192,34 @@ Examples:
         print(list_presets())
         return 0
 
+    # Handle save custom format
+    if args.save:
+        if not args.format:
+            print("Error: --save requires a format string", file=sys.stderr)
+            return 1
+        # Validate format
+        try:
+            datetime.now().strftime(args.format)
+        except ValueError as e:
+            print(f"Error: Invalid format string - {e}", file=sys.stderr)
+            return 1
+        if args.save in DEFAULT_FORMATS:
+            print(f"Error: '{args.save}' is a built-in preset. Use a different name.", file=sys.stderr)
+            return 1
+        if save_custom_format(args.save, args.format):
+            print(f"Saved preset '{args.save}' = '{args.format}'")
+            # Also print the formatted time
+            print(format_time(args.format))
+        return 0
+
     # Handle preset selection
     if args.preset:
-        if args.preset not in FORMATS:
+        formats = get_formats()
+        if args.preset not in formats:
             print(f"Error: Unknown preset '{args.preset}'", file=sys.stderr)
             print("Use -l to see available presets.", file=sys.stderr)
             return 1
-        fmt = FORMATS[args.preset]
+        fmt = formats[args.preset]
         print(format_time(fmt))
         return 0
 
