@@ -127,16 +127,41 @@ Shows full help with usage examples and formatting configuration.
 
 ## Configuration
 
-Edit the `FORMATS` dictionary in `timefmt.py` to add custom presets:
+There are two ways to add custom presets:
+
+### Option 1: Save Custom Presets (Recommended)
+
+Use the `-s` flag to save custom presets to your config file:
+
+```bash
+$ timefmt -s myfmt "%H:%M"
+Saved preset 'myfmt' = '%H:%M'
+01:42
+```
+
+Custom presets are saved to **`~/.timefmt_config.json`** and persist between sessions.
+
+```bash
+$ timefmt -p myfmt
+01:42
+```
+
+To view all saved custom presets, use `-l`. Custom presets appear alongside built-in ones.
+
+### Option 2: Edit timefmt.py
+
+Edit the `DEFAULT_FORMATS` dictionary in `timefmt.py` to add custom presets:
 
 ```python
-FORMATS = {
+DEFAULT_FORMATS = {
     "iso": "%Y-%m-%dT%H:%M:%S",
     "date": "%Y-%m-%d",
     # Add your custom presets here:
     "mytime": "%I:%M %p",
 }
 ```
+
+**Config File Location:** `~/.timefmt_config.json`
 
 ## Testing
 
